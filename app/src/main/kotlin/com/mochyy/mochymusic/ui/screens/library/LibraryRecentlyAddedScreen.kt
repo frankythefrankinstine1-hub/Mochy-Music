@@ -132,6 +132,9 @@ fun LibraryRecentlyAddedScreen(
     val songs by (shelf?.let(viewModel::shelf)?.songs ?: viewModel.songs).collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
+    val picker = rememberSongPicker()
+    picker.ExitOnBack()
+    val pickLong = picker.longPress()
     val resources = LocalContext.current.resources
     val title = stringResource(R.string.library_recently_added)
     val queueTitle = shelf?.label ?: title
@@ -176,6 +179,7 @@ fun LibraryRecentlyAddedScreen(
         query = query,
         onQueryChange = { query = it },
         searchPlaceholder = stringResource(R.string.lib_recent_search),
+        modeBar = picker.modeBar(songs),
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
     ) {
@@ -193,6 +197,7 @@ fun LibraryRecentlyAddedScreen(
             when (row) {
                 is AddedRow.Heading -> GeneratedGroupHeader(row.text)
                 is AddedRow.Track -> SongSwipeBox(
+                    enabled = !picker.active,
                     library = { librarySwipeAction(row.song.song) },
                     queue = { queueSwipeAction { row.song.toMediaItem() } },
                 ) {
@@ -204,13 +209,16 @@ fun LibraryRecentlyAddedScreen(
                         subtitle = row.subtitle,
                         isActive = active,
                         isPlaying = active && isPlaying.value,
-                        onClick = { if (active) playerConnection.togglePlayPause() else play(row.song, shuffle = false) },
-                        onLongClick = {
-                            menuState.show { SongMenu(originalSong = row.song, navController = navController, onDismiss = menuState::dismiss) }
+                        onClick = {
+                            if (picker.active) picker.toggle(row.song.id)
+                            else if (active) playerConnection.togglePlayPause() else play(row.song, shuffle = false)
                         },
+                        onLongClick = { pickLong(row.song.id) },
                         onMenuClick = {
                             menuState.show { SongMenu(originalSong = row.song, navController = navController, onDismiss = menuState::dismiss) }
                         },
+                        selected = picker.active && picker.has(row.song.id),
+                        trailing = picker.trailing(row.song.id),
                     )
                 }
             }
